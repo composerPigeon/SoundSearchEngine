@@ -2,6 +2,8 @@
 
 Before making changes, read the relevant sections of [project_proposal.md](project_proposal.md). Keep generated output and Rider's `.idea/` files out of Git, use local configuration for secrets, and report which checks ran and any failures that remain.
 
+**Git.** Agents must never create commits under any circumstances. Use read-only Git commands such as `git status`, `git diff`, `git diff --staged`, and `git log` to inspect the working tree, staged changes, and history.
+
 ## .NET WebAPI
 
 ### Project layout
