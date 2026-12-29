@@ -9,7 +9,7 @@ Before making changes, read the relevant sections of [project_proposal.md](proje
 ### Project layout
 
 - The proposal introduction describes the LAESA indexing goal. `Technologie` outlines the stack, and `Operace` defines bucket management, recording uploads and removals, and similarity search.
-- `SoundSearchEngine.slnx` contains `WebAPI`, an ASP.NET Core project targeting .NET 10. SDK selection is defined in `global.json`.
+- `SoundSearchEngine.slnx` contains `WebAPI`, an ASP.NET Core project targeting .NET 11. SDK selection is defined in `global.json`.
 - `WebAPI/Program.cs` configures services and middleware. Its weather forecast route is scaffold code.
 - `WebAPI/Properties/launchSettings.json` defines local launch profiles. `WebAPI/WebAPI.http` contains HTTP requests for manual checks.
 
@@ -22,37 +22,44 @@ Before making changes, read the relevant sections of [project_proposal.md](proje
 
 #### Operation results
 
-- Return `OpResult` for operations with no success payload and `OpResult<T>` for operations that return a value. Model each as a discriminated union with `Success` and `Failure` cases. The generic success case carries the value, and the failure case carries the application error.
+- Return `OpResult` for operations with no success payload and `OpResult<T>` for operations that return a value. Declare each with the native C# `union` keyword with `Success` and `Failure` cases. The generic success case carries the value, and the failure case carries the application error.
+- Both success cases carry a `Guid EntityId`. Both failure cases carry the user-defined entity name, a `FailReason`, and the entity ID when known.
+- Both result types expose static `Ok` and `Fail` factory methods.
 - Return `Failure` for expected application errors such as invalid names, duplicate names, or missing buckets and sounds. Reserve exceptions for unexpected failures. Controllers translate result cases into the appropriate HTTP responses.
 
 #### Domain classes
 
 - Before creating a new domain class, consult a developer and obtain approval for its design. If a developer has already approved the class, implement it as agreed. Consult them again before deviating from that design.
 - Use `Entity` as the abstract base class for domain entities.
+- Define `Bucket` as an `Entity` with an immutable ID and a user-defined name. The bucket holds its `Index` instance, result count, and distance threshold. The index reference is read-only and supplies the pivot count. The `Update` method changes the name, result count, and distance threshold.
+- Define `Index` as an abstract `Entity` with a read-only `PivotCount` set by its protected constructor. `LAESAIndex` derives from it and passes the pivot count to the base constructor.
+- Define `Sound` as an `Entity` whose constructor sets its read-only `Name` and `Embedding` properties.
 - Store an uploaded sound's embedding on the sound entity as a `SoundVector` value. The `Entity` base class and repository type constraint apply to the sound entity itself. Define `SoundVector` as a `readonly struct` with privately owned `double[]` storage and expose a `ReadOnlySpan<double>` view for computations. Persist its components as a JSON array in the sound metadata.
 - Define static operators on `SoundVector` for arithmetic the project uses. Use named methods for operations such as distance, and reject mismatched dimensions in operations that require equal lengths.
 
 ### Bucket and sound names
 
-- Use user-provided names as identifiers for bucket and sound operations. Bucket names are unique in `data/`, and sound names are unique within their bucket.
-- Use each accepted name directly as a single directory component. Reject invalid path components, including empty names, `.` and `..`, and names containing path separators. Reject names that collide with existing entries in the target directory.
-- Renaming a bucket also renames its directory. Keep its index and sound folders together during the rename.
+- Resolve bucket and sound operations by their user-provided names. Bucket names are unique across the store, and sound names are unique within their bucket.
+- Reject empty names and check name uniqueness against metadata when creating or renaming an entity.
+- Renaming a bucket updates its name in `bucket_metadata.json`. Its ID and directory path remain stable.
 
 ### Storage
 
-Persist entities to the `data/` directory, using `System.Text.Json` for JSON files.
+Persist entities to the `data/` directory, using `System.Text.Json` for JSON files. Use immutable, generated IDs for bucket and sound directory names.
 
 ```text
 data/
-└── <bucket-name>/
+└── <bucket-id>/
+    ├── bucket_metadata.json
     ├── index.json
-    └── <sound-name>/
+    └── <sound-id>/
         ├── <uploaded-file>.wav
         └── sound_metadata.json
 ```
 
-- Each bucket's `index.json` stores the state needed to restore its own LAESA index.
-- Store the uploaded WAV file and `sound_metadata.json` together in the sound's named directory within its bucket.
+- Each bucket's `bucket_metadata.json` stores its user-defined name, result count, and distance threshold.
+- Each bucket's `index.json` stores the state needed to restore its own LAESA index, including the pivot count.
+- Store the uploaded WAV file and `sound_metadata.json` together in the sound's ID directory within its bucket.
 - `sound_metadata.json` stores the computed embedding vector, the human-readable sound name, and any other properties that need to persist for the sound.
 
 ### Development commands
