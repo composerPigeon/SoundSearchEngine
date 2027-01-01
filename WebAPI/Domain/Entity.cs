@@ -1,6 +1,9 @@
 namespace WebAPI.Domain;
 
-public abstract class Entity
+public abstract class Entity(string name)
 {
-    public Guid Id { get; } = Guid.NewGuid();
+    [System.Text.Json.Serialization.JsonInclude]
+    public Guid Id { get; internal init; } = Guid.NewGuid();
+    
+    public string Name { get; protected set; } = name;
 }

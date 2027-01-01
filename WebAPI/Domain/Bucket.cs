@@ -1,8 +1,7 @@
 namespace WebAPI.Domain;
 
-public class Bucket(string name, Index index, int resultCount, double distanceThreshold) : Entity
+public class Bucket(string name, Index index, int resultCount, double distanceThreshold) : Entity(name)
 {
-    public string Name { get; private set; } = name;
     public Index Index { get; } = index;
     public int PivotCount => Index.PivotCount;
     public int ResultCount { get; private set; } = resultCount;

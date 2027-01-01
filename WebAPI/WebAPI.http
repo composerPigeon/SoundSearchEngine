@@ -4,3 +4,23 @@ GET {{WebAPI_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+# 201 Created with id and name
+POST {{WebAPI_HostAddress}}/buckets
+Content-Type: application/json
+
+{"name": "birds"}
+
+###
+
+# 200 OK with id and name
+PATCH {{WebAPI_HostAddress}}/buckets/birds
+Content-Type: application/json
+
+{"newName": "bird-recordings", "resultCount": 5}
+
+###
+
+DELETE {{WebAPI_HostAddress}}/buckets/bird-recordings
+
+###

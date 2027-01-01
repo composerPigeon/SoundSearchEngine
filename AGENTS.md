@@ -16,15 +16,17 @@ Before making changes, read the relevant sections of [project_proposal.md](proje
 ### Class architecture
 
 - Add application endpoints as ASP.NET Core controllers under `WebAPI/Controllers/`.
-- Use generic `I*Repository<TEntity>` interfaces for entities that need persistence. Their generic implementations read and write JSON on the local filesystem using `System.Text.Json`. Constrain both the interfaces and implementations with `where TEntity : Entity`.
-- Use `LocalStorageRepository` in the names of concrete repository classes that persist entities as JSON on the local filesystem, such as `LocalStorageRepository<TEntity>` or `SoundLocalStorageRepository<TEntity>`.
+- Use `IEntityRepository<TEntity>` as the shared repository interface and constrain it with `where TEntity : Entity`. Use non-generic interfaces for specific entities, such as `IBucketRepository : IEntityRepository<Bucket>` and `IIndexRepository : IEntityRepository<Index>`.
+- Register repository implementations as transient services and inject them through their interfaces. Local storage repositories read and write JSON using `System.Text.Json`.
+- Use `LocalStorageRepository` in the names of concrete repository classes that persist entities as JSON on the local filesystem, such as `BucketLocalStorageRepository` and `IndexLocalStorageRepository`.
+- Keep entity creation and updates in controllers. Repositories handle persistence through `Save`, `Load`, and deletion where applicable. Bucket repository methods validate names and return operation results for missing or duplicate names.
 - Record further class design decisions here as we agree on them.
 
 #### Operation results
 
 - Return `OpResult` for operations with no success payload and `OpResult<T>` for operations that return a value. Declare each with the native C# `union` keyword with `Success` and `Failure` cases. The generic success case carries the value, and the failure case carries the application error.
 - Both success cases carry a `Guid EntityId`. Both failure cases carry the user-defined entity name, a `FailReason`, and the entity ID when known.
-- Both result types expose static `Ok` and `Fail` factory methods.
+- Both result types expose static `Ok` and `Fail` factory methods. Use named factories such as `InvalidNameFail`, `DuplicateNameFail`, and `NotFoundFail` for known failure reasons. Use `OpResult<T>.Created` for creation success.
 - Return `Failure` for expected application errors such as invalid names, duplicate names, or missing buckets and sounds. Reserve exceptions for unexpected failures. Controllers translate result cases into the appropriate HTTP responses.
 
 #### Domain classes
@@ -34,7 +36,7 @@ Before making changes, read the relevant sections of [project_proposal.md](proje
 - Define `Bucket` as an `Entity` with an immutable ID and a user-defined name. The bucket holds its `Index` instance, result count, and distance threshold. The index reference is read-only and supplies the pivot count. The `Update` method changes the name, result count, and distance threshold.
 - Define `Index` as an abstract `Entity` with a read-only `PivotCount` set by its protected constructor. `LAESAIndex` derives from it and passes the pivot count to the base constructor.
 - Define `Sound` as an `Entity` whose constructor sets its read-only `Name` and `Embedding` properties.
-- Store an uploaded sound's embedding on the sound entity as a `SoundVector` value. The `Entity` base class and repository type constraint apply to the sound entity itself. Define `SoundVector` as a `readonly struct` with privately owned `double[]` storage and expose a `ReadOnlySpan<double>` view for computations. Persist its components as a JSON array in the sound metadata.
+- Store an uploaded sound's embedding on the sound entity as a `SoundVector` value. Use the sound entity itself as the repository entity type. Define `SoundVector` as a `readonly struct` with privately owned `double[]` storage and expose a `ReadOnlySpan<double>` view for computations. Persist its components as a JSON array in the sound metadata.
 - Define static operators on `SoundVector` for arithmetic the project uses. Use named methods for operations such as distance, and reject mismatched dimensions in operations that require equal lengths.
 
 ### Bucket and sound names
